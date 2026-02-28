@@ -1,0 +1,138 @@
+Update saju-kid-benchmark.html based on the reference layout image.
+
+## UI Layout (Priority Change)
+
+### Pillar Display - Large Color Boxes
+Each pillar (시주/일주/월주/년주) shows TWO stacked large colored boxes:
+
+TOP BOX = Heavenly Stem (천간)
+- Large Chinese character centered
+- Korean reading below (e.g. 무, 병)
+- 십신 below that (e.g. 비견, 편인)
+
+BOTTOM BOX = Earthly Branch (지지)
+- Large Chinese character centered
+- Korean reading below (e.g. 오, 자)
+- 십신 below that (e.g. 정인, 정재)
+- Background color by ohaeng
+- Highlight day pillar (일주) with slightly different shade or border
+
+### Rows Below the Boxes (in order, full 4-column table)
+
+Row 1: 지장간
+- List hidden stems vertically (no 십신 label needed, just the stems)
+- e.g. 시주午=병/기/정, 일주子=임/계, 월주申=무/임/경, 년주寅=무/병/갑
+
+Row 2: 12운성
+- Single word per cell: 제왕 / 태 / 병 / 장생
+
+Row 3: 12신살 (most significant one per pillar)
+- e.g. 장성살 / 재살 / 역마살 / 지살
+
+Row 4: 기타신살 (list all that apply, stacked vertically per cell)
+시주: 효신살, 음양살, 구추방해, 육수, 일인, 장군전, 양인살, 현침살
+일주: 구추방해, 비인살, 육수
+월주: 암록, 여연살, 관귀학관, 문창귀인, 철사관, 현침살
+년주: 학당귀인, 효신살, 홍염살, 평두살
+
+Row 5: 형충회합 (text format, stacked per cell)
+- Write out full name: 자오충, 신자반합, 인신충, 인신육형 etc.
+- Show all interactions for that pillar
+
+## Additional Sinsal Calculations to Add
+
+### 효신살 (Hyoshin)
+- 갑을=인묘, 병정=사오, 무기=진술축미, 경신=신유, 임계=해자 (same element branch)
+
+### 음양살
+- Yang stems on yin branches or yin stems on yang branches within same pillar
+
+### 구추방해 (九醜妨害)
+- Specific gapja combinations: 경오, 경자, 무자, 무오, 임자, 임오, 갑오, 갑자, 병자, 병오
+
+### 육수 (六獸)
+- Based on day stem cycle
+
+### 일인 (日刃)
+- Day pillar specific: 무오, 갑오, 병오, 임자, 경유
+
+### 장군전 (將軍箭)
+- Year branch based: 자=남/북, 축=동북 etc. (traditional directional curse)
+- 인=남, 묘=동남, 진=동, 사=동북, 오=북, 미=서북, 신=서, 유=서남, 술=서, 해=동북, 자=남, 축=동북
+
+### 여연살 (餘煙殺)
+- 인오술년=해, 해묘미년=신, 신자진년=사, 사유축년=인
+
+### 관귀학관 (官貴學館)
+- 갑=인해, 을=오미, 병=인, 정=해, 무=인, 기=해, 경=사, 신=인, 임=사, 계=묘
+
+### 철사관 (鐵蛇關)
+- Specific branch combinations causing health issues
+
+### 홍염살 (紅艶殺)
+- 갑=오, 을=신, 병=인, 정=미, 무=신(진), 기=신, 경=술, 신=인(진), 임=자, 계=신
+
+### 평두살 (平頭殺)
+- 갑자, 갑오, 무자, 무오, 경자, 경오, 임자, 임오 pillars
+
+### 암록 (暗祿) - already in prompt but verify
+- 갑=해, 을=술, 병=신, 정=미, 무=신, 기=미, 경=사, 신=진, 임=인, 계=축
+
+## 형충회합 Display Format Change
+Instead of arrows, write full Korean text per cell:
+- 삼합: write "XXX삼합"
+- 반합: write "XX반합"
+- 육합: write "XX육합"
+- 충: write "XX충"
+- 형: write "XX형" or "XX육형" or "XX삼형"
+- 파: write "XX파"
+- 해: write "XX해"
+- 원진: write "XX원진"
+Stack multiple interactions vertically within the cell.
+
+## Bottom Section (full width, below the 4-column table)
+
+1. 오행 개수: 木N 火N 土N 金N 水N (with color coding)
+2. 공망 summary line: [年]공망:XX [日]공망:XX 천을귀인:XX 월령:X
+3. Separate [日]공망 row in the table showing which pillars are affected
+
+### Color Palette
+ - App background: #0A0A0A
+ - Card background: #111111
+ - Card border: #222222
+ - Primary text: #F0F0F0
+ - Secondary text: #888888
+ - Divider lines: #2A2A2A
+ - Accent/highlight: #FFFFFF
+
+### Ohaeng Colors (dark mode adapted)
+- 목(Wood): #5A8F5E — muted forest green
+- 화(Fire): #8B3A3A — deep crimson
+- 토(Earth): #8A7040 — dark gold
+- 금(Metal): #707080 — steel gray
+- 수(Water): #2A4A6A — deep navy
+
+### Typography
+- Chinese characters (한자): 'Noto Serif KR', serif — large, centered
+- Section headers: 'Noto Serif KR', letter-spacing: 0.15em, uppercase feel
+- Body/labels: 'Pretendard', weight 300 (light)
+- All caps for column headers: 시주 / 일주 / 월주 / 년주
+
+### Layout Feel
+- Generous whitespace between sections
+- Thin 1px lines (#222) as dividers — no thick borders
+- No drop shadows
+- No rounded corners (or very subtle 2px max)
+- Pillar boxes: flat color, no gradient
+- Minimalist — remove any decorative elements
+
+### Interaction
+- Hover/tap: subtle #FFFFFF10 overlay
+- Active section: left border 2px #FFFFFF
+- No colorful buttons — white text on dark background only
+
+## Keep Existing
+- Overall app flow (form → result)
+- AI interpretation cards (7 sections)
+- Toggle/collapsible behavior
+- Mobile-first responsive layout

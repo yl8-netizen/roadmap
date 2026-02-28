@@ -1,0 +1,446 @@
+Implement accurate Saju (四柱推命) interpretation engine in saju-kid-benchmark.html.
+The goal is to match the accuracy level of professional Korean fortune-telling sites.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+PART 1: YONGSHIN (用神) ENGINE — JS RULES-BASED
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+## 1-1. Day Master Strength (일간 강약)
+
+Calculate using 3 criteria. Score each 0 or 1:
+
+### Criterion 1: 득령 (Deukryeong) — Month Branch Support
+Use 왕상휴수사 (5-phase seasonal cycle):
+
+Spring (인묘진월): 목=왕, 화=상, 수=휴, 금=수, 토=사
+Summer (사오미월): 화=왕, 토=상, 목=휴, 수=수, 금=사
+Autumn (신유술월): 금=왕, 수=상, 토=휴, 화=수, 목=사
+Winter (해자축월): 수=왕, 목=상, 금=휴, 토=수, 화=사
+
+득령 = true if month branch status is 왕 or 상
+득령 weight in final score: 1.5x (most important factor)
+
+### Criterion 2: 득지 (Deukji) — Day Branch Support
+Calculate 12운성 for day master on day branch:
+장생/관대/건록/제왕/양 → 득지 = true (strong positions)
+목욕/쇠/병/사/묘/절/태 → 득지 = false
+
+12운성 starting branch (장생 위치):
+갑=해, 을=오, 병=인, 정=유, 무=인, 기=유, 경=사, 신=자, 임=신, 계=묘
+
+Yang stem cycle (갑병무경임): 장생→목욕→관대→건록→제왕→쇠→병→사→묘→절→태→양
+Yin stem cycle (을정기신계): 장생→양→태→절→묘→사→병→쇠→제왕→건록→관대→목욕
+
+### Criterion 3: 득세 (Deukse) — Pillar Support Score
+Count all 8 characters + hidden stems (지장간) with weights:
+
+Stem weights: 천간 = 1.0
+Branch hidden stem weights:
+  정기(main qi) = 0.7
+  중기(middle qi) = 0.3
+  여기(residual qi) = 0.1
+
+지장간 table:
+자=[임0.3, 계0.7], 축=[기0.1, 신0.3, 계0.7], 인=[무0.1, 병0.3, 갑0.7]
+묘=[갑0.3, 을0.7], 진=[을0.1, 계0.3, 무0.7], 사=[무0.1, 경0.3, 병0.7]
+오=[병0.1, 기0.3, 정0.7], 미=[정0.1, 을0.3, 기0.7], 신=[무0.1, 임0.3, 경0.7]
+유=[경0.3, 신0.7], 술=[신0.1, 정0.3, 무0.7], 해=[무0.1, 갑0.3, 임0.7]
+
+IMPORTANT: 월지 지장간은 2.0x 가중치 추가 (월령의 힘)
+IMPORTANT: 일간 본인(일주 천간)은 계산에서 제외
+
+SupportScore = sum of (비겁 + 인성) weighted scores
+WeakenScore  = sum of (식상 + 재성 + 관성) weighted scores
+
+득세 = true if SupportScore >= WeakenScore
+
+### Final Strength Decision:
+strongCount = 득령(1.5) + 득지(1.0) + 득세(1.0) if true
+
+신강 (Strong) : strongCount >= 2.0
+신약 (Weak)   : strongCount < 2.0
+
+### Special Case — 종격 (Extreme Imbalance):
+If one side dominates 85%+ of total score:
+- 비겁/인성 85%+ → 종강격(從强格) or 곡직/염상/가색/종혁/윤하격
+- 식상 85%+ → 종아격(從兒格)
+- 재성 85%+ → 종재격(從財格)
+- 관성 85%+ → 종살격(從殺格)
+
+종격 logic: in 종격, the dominant element BECOMES yongshin
+(opposite of normal — you follow the dominant force)
+
+---
+
+## 1-2. Yongshin (用神) Determination
+
+### 신강 사주 → 억부용신 (suppress excess)
+Priority order:
+1. If 관성 is present and strong → 관성 오행 = 용신
+   희신 = 재성 (feeds 관성)
+   기신 = 비겁, 인성
+   구신 = 식상 (weakens 관성)
+
+2. If 재성 is strongest → 재성 오행 = 용신
+   희신 = 관성
+   기신 = 비겁, 인성
+   한신 = 식상
+
+3. If only 식상 → 식상 오행 = 용신
+   희신 = 재성
+   기신 = 비겁, 인성
+
+### 신약 사주 → 억부용신 (support weakness)
+Priority order:
+1. If 인성 score > 비겁 score → 인성 오행 = 용신
+   희신 = 비겁
+   기신 = 재성 (destroys 인성), 관성 (weakens day master)
+   구신 = 식상 (drains day master AND weakens 인성)
+
+2. If 비겁 score >= 인성 score → 비겁 오행 = 용신
+   희신 = 인성
+   기신 = 관성, 재성
+   구신 = 식상
+
+### Special: 중화 (Balance) case
+If |SupportScore - WeakenScore| / total < 0.15 → 중화사주
+In 중화: yongshin = element that is LEAST present in the chart
+(fill what's missing)
+
+---
+
+## 1-3. Sipsin (十神) Calculation Rules
+
+Based on day master (일간):
+Same OH + same yin/yang  = 비견
+Same OH + diff yin/yang  = 겁재
+DM produces + same       = 식신
+DM produces + diff       = 상관
+DM controls + same       = 편재
+DM controls + diff       = 정재
+Controls DM + same       = 편관 (七殺)
+Controls DM + diff       = 정관
+Produces DM + same       = 편인 (梟神)
+Produces DM + diff       = 정인
+
+오행 생극:
+목생화, 화생토, 토생금, 금생수, 수생목
+목극토, 화극금, 토극수, 금극목, 수극화
+
+---
+
+## 1-4. Output Structure from JS Engine
+
+analyzeYongshin(saju) must return:
+
+{
+  // 강약
+  strength: '신강' | '신약' | '중화' | '종강격' | '종아격' | '종재격' | '종살격',
+  strengthScore: number,        // 0-100, how strong
+  deukryeong: boolean,
+  deukji: boolean,
+  deukse: boolean,
+  wolStat: '왕'|'상'|'휴'|'수'|'사',
+  dayBranchUnsong: string,      // 12운성 of day branch
+
+  // 십신 분포 (가중치 포함 점수)
+  sipsinDist: {
+    bikyeob: number,   // 비견+겁재
+    inseong: number,   // 편인+정인
+    siksang: number,   // 식신+상관
+    jaeseong: number,  // 편재+정재
+    gwanseong: number, // 편관+정관
+  },
+
+  // 용신 체계
+  yongshin: string[],  // 용신 오행 (e.g. ['금'])
+  heesin: string[],    // 희신
+  gishin: string[],    // 기신
+  guishin: string[],   // 구신
+  hansin: string[],    // 한신
+  jonggyeok: object | null,
+
+  // 실전 해석용
+  dmChar: string,          // 일간 기본 성격
+  dayUnsong: string,       // 일지 12운성
+  primaryYong: string,     // 용신 오행
+  careers: string[],       // 용신 기반 추천 직업
+  colors: string[],        // 용신 색상
+  direction: string,       // 용신 방향
+  foods: string[],         // 용신 음식
+
+  // AI 프롬프트에 주입할 요약
+  promptSummary: string,
+}
+
+---
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+PART 2: AI PROMPT ACCURACY UPGRADE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+## 2-1. What JS calculates (rules-based, exact):
+- 사주팔자 8글자
+- 신강/신약/종격
+- 용신/희신/기신/구신
+- 십신 분포 수치
+- 12운성 (4주 전체)
+- 지장간 포함 오행 분포
+- 형충회합 목록
+- 신살 목록
+
+## 2-2. What AI interprets (using JS output):
+AI should NEVER recalculate what JS already computed.
+AI receives exact values and focuses ONLY on:
+- 문장으로 풀어내는 해석
+- 맥락 연결 (왜 이 용신이 이 성격/직업/운으로 이어지는지)
+- 실생활 적용 조언
+
+## 2-3. Prompt Template for Each Section
+
+Each section prompt must include this exact header block:
+
+"""
+당신은 한국 최고 명리학 전문가입니다. 아래 JS 룰베이스 엔진이 계산한 정확한 값을 바탕으로 해석만 해주세요. 수치 재계산 금지.
+
+【사주팔자】
+연주: ${연간}${연지} / 월주: ${월간}${월지} / 일주: ${일간}${일지} / 시주: ${시간}${시지}
+
+【일간 분석】
+일간: ${dm}(${dmOh}) — ${dmChar}
+월령: ${wolStat}(${deukryeong ? '득령' : '실령'})
+일지 12운성: ${dayUnsong}
+득지: ${deukji ? 'O' : 'X'} / 득세: ${deukse ? 'O' : 'X'}
+
+【강약 판정】
+${strength} (지수: ${strengthScore}/100)
+십신 분포: 비겁${sipsinDist.bikyeob.toFixed(1)} / 인성${sipsinDist.inseong.toFixed(1)} / 식상${sipsinDist.siksang.toFixed(1)} / 재성${sipsinDist.jaeseong.toFixed(1)} / 관성${sipsinDist.gwanseong.toFixed(1)}
+
+【용신 체계】
+용신(用神): ${yongshin.join('·')}
+희신(喜神): ${heesin.join('·') || '없음'}
+기신(忌神): ${gishin.join('·') || '없음'}
+구신(仇神): ${guishin.join('·') || '없음'}
+${jonggyeok ? '【특수격】 ' + jonggyeok.type + ': ' + jonggyeok.desc : ''}
+
+【오행 분포】 ${ohStr}
+【12운성 전체】 연지:${연지운성} 월지:${월지운성} 일지:${일지운성} 시지:${시지운성}
+【발견된 충·합·형·신살】
+${analysisStr || '(해당 없음)'}
+"""
+
+## 2-4. Section-Specific Interpretation Rules
+
+### SECTION 1: 타고난 성향 (nature)
+Add after header:
+"""
+▶ 위 데이터를 바탕으로 "타고난 성향"을 분석하세요.
+
+반드시 포함할 내용:
+① 일간(${dm}) 본질 + 월령 득실에 따른 에너지 강도
+   - 득령이면: "타고난 계절의 기운을 받아 [구체적 특징]"
+   - 실령이면: "계절의 기운을 받지 못해 [구체적 보완 성향]"
+② 강약(${strength})이 성향에 미치는 영향:
+   - 신강: 자기중심적, 추진력, 고집, 리더십 성향 강조
+   - 신약: 타인의존, 섬세함, 환경 민감, 협력적 성향 강조
+③ 용신(${yongshin[0]})이 잘 작동할 때 vs 기신(${gishin[0]})이 올 때 에너지 차이
+④ 십신 분포에서 가장 높은 것(${dominantSipsin[0]})이 성향에 주는 영향
+⑤ 발견된 신살/충합이 있다면 각각 성향에 미치는 영향 (빠짐없이)
+
+400자 내외, plain text, 의뢰인에게 직접 말하듯, 핵심은 【 】로 강조.
+"""
+
+### SECTION 2: 성격 분석 (character)
+"""
+▶ "성격과 행동 패턴"을 분석하세요.
+
+반드시 포함할 내용:
+① 겉성격(월간·월지) vs 속성격(일간·일지) 구체적 차이
+   월간 ${월간}의 십신: ${월간십신} → 겉으로 드러나는 모습
+   일지 ${일지}의 십신: ${일지십신} → 내면의 본질
+② ${strength}에 따른 의사결정 패턴:
+   - 신강: 독단적 결정, 밀어붙이는 스타일
+   - 신약: 눈치봄, 상황에 따라 변함, 유연함
+③ 기신(${gishin.join('·')}) 오행 운이 올 때 나타나는 부정적 패턴
+④ 용신(${yongshin.join('·')}) 오행 운이 올 때 나타나는 긍정적 패턴
+⑤ 충·형이 있다면 → 반복되는 갈등 패턴 구체적으로
+
+400자 내외, plain text, 핵심은 【 】로.
+"""
+
+### SECTION 3: 인간관계 (relation)
+"""
+▶ "인간관계 패턴"을 분석하세요.
+
+반드시 포함할 내용:
+① 비겁(${sipsinDist.bikyeob.toFixed(1)}) 점수 기반 대인 에너지:
+   - 높으면(2.0+): 경쟁적, 독립적, 주도권 중시
+   - 낮으면: 협조적, 의존적, 관계에서 에너지 얻음
+② 관성(${sipsinDist.gwanseong.toFixed(1)}) 점수로 보는 사회적 관계:
+   - 높으면: 규칙·위계 중시, 직장 내 인정 욕구
+   - 낮으면: 자유로운 관계, 권위에 저항
+③ 식상(${sipsinDist.siksang.toFixed(1)})으로 보는 표현 방식
+④ 발견된 도화살/역마살/귀문관살이 관계에 미치는 구체적 영향
+⑤ 합·충이 있다면 → 어떤 유형의 사람과 끌리고/충돌하는지
+
+400자 내외, plain text, 핵심은 【 】로.
+"""
+
+### SECTION 4: 직업과 진로 (career)
+"""
+▶ "직업과 진로 적성"을 분석하세요.
+
+반드시 포함할 내용:
+① 용신(${yongshin[0]}) 오행 기반 핵심 직업 방향:
+   목 용신: 교육·기획·법·출판·의료(한의)
+   화 용신: 예술·방송·마케팅·요식·IT혁신
+   토 용신: 부동산·건설·농업·행정·금융중개
+   금 용신: 금융·회계·군경·기계·의료(외과)
+   수 용신: 무역·IT·여행·철학·서비스
+② ${strength}에 따른 근무 방식:
+   신강: 독립사업, 자영업, 리더 포지션 유리
+   신약: 조직 내 전문직, 파트너십, 보조 역할 유리
+③ 가장 강한 십신(${dominantSipsin[0]})으로 보는 직업 스타일:
+   비겁 강: 경쟁직, 스포츠, 독립사업
+   식상 강: 창작, 서비스, 교육, 기술직
+   재성 강: 사업, 영업, 투자, 금융
+   관성 강: 공직, 법조, 군경, 대기업
+   인성 강: 학문, 연구, 종교, 상담
+④ 추천 구체적 직업 3가지 (이유 포함)
+⑤ 기신 오행 분야는 피해야 하는 이유
+
+400자 내외, plain text, 핵심은 【 】로.
+"""
+
+### SECTION 5: 연애 성향 (love)
+"""
+▶ "연애와 결혼 성향"을 분석하세요.
+
+반드시 포함할 내용:
+① 일지(${일지}) 십신(${일지십신})으로 보는 배우자/연인 상:
+   정재/정관: 안정적·현실적 이상형
+   편재/편관: 매력적·도전적·강한 이상형
+   식신/상관: 재능있고 자유로운 이상형
+   인성: 따뜻하고 지적인 이상형
+② 강약(${strength})과 연애 스타일:
+   신강: 주도적 연애, 자기 페이스, 헤어지기도 쉬움
+   신약: 헌신적, 의존적, 이별에 취약
+③ 재성 점수(${sipsinDist.jaeseong.toFixed(1)}) — 남성: 여성과의 관계
+   관성 점수(${sipsinDist.gwanseong.toFixed(1)}) — 여성: 남성과의 관계
+④ 일지 충이 있다면 → 배우자 관계 구체적 패턴
+   일지 합이 있다면 → 깊은 결합 또는 집착 패턴
+⑤ 도화살/귀문관살 → 이성 매력과 만남 패턴
+⑥ 궁합 좋은 오행과 이상형 특징
+
+400자 내외, 따뜻한 톤, 핵심은 【 】로.
+"""
+
+### SECTION 6: 재물운 (money)
+"""
+▶ "재물운과 돈 패턴"을 분석하세요.
+
+반드시 포함할 내용:
+① 재성(${sipsinDist.jaeseong.toFixed(1)}) 점수로 보는 재물 기본 구조:
+   2.0 이상: 재물과 인연이 깊음, 돈이 들어오는 구조
+   1.0~2.0: 보통, 노력 필요
+   1.0 미만: 재물 인연 약함, 다른 방식으로 접근 필요
+② 용신(${yongshin[0]})과 기신(${gishin[0]})의 재물 운 차이:
+   용신 오행 운 → 재물 들어오는 시기
+   기신 오행 운 → 재물 나가는 시기, 주의 필요
+③ 신강/신약별 재물 패턴:
+   신강: 직접 벌기, 사업, 투자 성향 — 단, 과욕 주의
+   신약: 안정적 수입 선호, 큰 투자 리스크 높음
+④ 겁살/망신살/공망(재성 자리) → 재물 손실 패턴
+⑤ 건록/천을귀인 → 안정적 수입 구조
+⑥ 현실적 재물 전략 3가지 (구체적)
+
+400자 내외, 실용적 톤, 핵심은 【 】로.
+"""
+
+### SECTION 7: 개운법 (luck)
+"""
+▶ "개운법"을 알려주세요.
+
+반드시 포함할 내용:
+① 용신(${yongshin[0]}) 오행 강화법 (구체적):
+   색상: ${colors.join(', ')}
+   방향: ${direction}
+   음식: ${foods.join(', ')}
+   공간: 용신 오행에 맞는 환경 구성
+② 기신(${gishin.join('·')}) 오행 차단법:
+   피해야 할 색상/방향/음식/환경
+③ 발견된 충 → 안정화 방법 (명상, 운동, 규칙적 생활)
+④ 발견된 형·원진 → 해소 실천법
+⑤ 발견된 흉살(겁살/망신살/백호대살 등) → 주의사항과 전환법
+⑥ 공망 지지 운에서 할 것 vs 하지 말 것
+⑦ 오늘부터 실천 가능한 개운 액션 3가지 (번호 매겨 구체적으로)
+
+400자 내외, 희망찬 톤, 핵심은 【 】로.
+"""
+
+---
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+PART 3: IMPLEMENTATION INSTRUCTIONS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+## 3-1. JS Engine
+- Add all engine functions before getOhaeng()
+- analyzeYongshin(saju) is the main entry point
+- Call it inside calculateSaju() after building the result object:
+  result.yongshin = analyzeYongshin(result);
+
+## 3-2. Prompt Injection
+In loadReportSections(), extract from saju.yongshin:
+  const ys = saju.yongshin;
+  const yongshinStr = ys.promptSummary;
+
+Then include yongshinStr in ALL 7 section prompts.
+
+Also pre-calculate these for prompt injection:
+  // 4주 전체 12운성
+  const yearJiUnsong  = getUnsungIdx(p[0].cg, p[0].jj);
+  const monthJiUnsong = getUnsungIdx(p[1].cg, p[1].jj);
+  const dayJiUnsong   = getUnsungIdx(p[2].cg, p[2].jj);
+  const hourJiUnsong  = getUnsungIdx(p[3].cg, p[3].jj);
+
+  // 십신 (천간 기준)
+  const yearStemSS  = getSipsin(p[2].cg, p[0].cg);
+  const monthStemSS = getSipsin(p[2].cg, p[1].cg);
+  const hourStemSS  = getSipsin(p[2].cg, p[3].cg);
+
+  // 십신 (지지 정기 기준)
+  const yearJiSS  = getSipsinJJ(p[2].cg, p[0].jj);
+  const monthJiSS = getSipsinJJ(p[2].cg, p[1].jj);
+  const dayJiSS   = getSipsinJJ(p[2].cg, p[2].jj);
+  const hourJiSS  = getSipsinJJ(p[2].cg, p[3].jj);
+
+  // 지장간 포함 오행 분포 (weighted)
+  const ohWeighted = calcWeightedOhaeng(saju);
+
+## 3-3. Validation Test Cases
+
+After implementation, test these known cases and verify:
+
+Test 1 — 甲木 신약 (인성 용신):
+  Input: 갑일간, 유월(가을), 일지=유, 사주 전체 금 많음
+  Expected: 신약, 용신=수(인성), 기신=금(관성과다)
+
+Test 2 — 戊土 신강 (관성 용신):
+  Input: 무일간, 오월(여름), 비겁 많음
+  Expected: 신강, 용신=목(관성), 기신=토(비겁), 희신=화(인성→관성 생조)
+  Wait — 화는 인성이라 기신이어야 함. 단, 관성(목)을 생하는 수가 희신.
+  Correct: 신강무토, 용신=목(관성), 희신=수(목 생조), 기신=화토(비겁인성), 구신=금(식상)
+
+Test 3 — 종아격:
+  Input: 일간 오행 거의 없고 식상 오행이 전체 85%+
+  Expected: 종아격, 용신=식상 오행, 기신=인성(식상 극함)
+
+Verify JS output matches expected for each test.
+
+## 3-4. Key Rules to Double-Check
+- 월지 지장간은 반드시 2.0x 추가 가중 (가장 흔히 틀리는 부분)
+- 일간 천간 자신은 득세 계산에서 제외
+- 종격 판단은 지장간 포함 전체 점수 기준
+- 신강이어도 관성이 없으면 식상/재성 중 강한 것이 용신
+- 편인(효신)이 식신을 극하는 관계 주의 (효신제식)
